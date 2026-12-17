@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>RankStitch · 顺序合并工作台</title>
+    <style>
+      /* INLINE_STYLE */
+    </style>
+  </head>
+  <body>
+    <header>
+      <nav class="wrap" aria-label="工具">
+        <div class="brand">
+          <svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
+            <rect x="1" y="1" width="40" height="40" rx="12" fill="#292850" />
+            <path
+              d="M10 12h4c7 0 8 18 15 18h3"
+              stroke="#fca890"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <path
+              d="M10 30h4c7 0 8-18 15-18h3"
+              stroke="#85e7d2"
+              stroke-width="4"
+              stroke-linecap="round"
+            />
+            <path d="M9 21h24" stroke="#fff" stroke-width="3.7" stroke-linecap="round" />
+          </svg>
+          RankStitch
+        </div>
+        <div class="group actions">
+          <span class="offline"><i></i>仅本机处理</span>
+          <button id="help">合并规则</button>
+          <button id="open-import" class="solid">导入清单</button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>两份修改，一份顺序。</h1>
+          <p>拖动条目或用上下按钮调整方案。基准决定哪些顺序发生了改变。</p>
+        </div>
+        <div class="group actions">
+          <label for="examples" class="sr">载入示例</label>
+          <select id="examples">
+            <option value="" disabled selected>试试其他示例</option>
+            <option value="cycle">产品迭代 · 一组冲突</option>
+            <option value="clean">旅行计划 · 自动合并</option>
+            <option value="multi">展览动线 · 两组冲突</option>
+          </select>
+          <button id="undo" title="撤销 (Ctrl / Cmd + Z)" aria-label="撤销">↶</button>
+          <button id="redo" title="重做 (Ctrl / Cmd + Shift + Z)" aria-label="重做">↷</button>
+        </div>
+      </div>
+
+      <div class="board">
+        <section id="lanes" class="lanes" aria-label="三份输入清单"></section>
+        <aside class="review" aria-label="冲突裁决" id="review"></aside>
+      </div>
+
+      <section class="output" aria-label="合并结果">
+        <div class="bar">
+          <div class="group">
+            <h2 id="result-title">合并预览</h2>
+            <span class="pill" id="result-status"></span>
+          </div>
+          <div class="group actions">
+            <button id="copy">复制顺序</button>
+            <button id="export" class="solid">导出结果 ↓</button>
+          </div>
+        </div>
+        <ol id="result" class="flow"></ol>
+        <div class="bar footline">
+          <p id="result-note"></p>
+          <button id="audit" class="text-button">检查全部先后关系 ↗</button>
+        </div>
+      </section>
+      <footer class="bar">
+        <div>RankStitch · 本页不保存清单，关闭前可导出进度。</div>
+        <button class="text-button" id="save">保存进度 JSON ↓</button>
+      </footer>
+      <div id="notice" class="notice" role="status" aria-live="polite"></div>
+    </main>
+
+    <dialog id="importer">
+      <div class="bar">
+        <h2>导入清单</h2>
+        <button class="close" aria-label="关闭">×</button>
+      </div>
+      <p>每行一个唯一条目，三列包含相同条目。可以直接修改下面的示例。</p>
+      <form id="import-form">
+        <div class="editors">
+          <label>基准<textarea id="input-base" rows="9" spellcheck="false"></textarea></label>
+          <label>方案 A<textarea id="input-left" rows="9" spellcheck="false"></textarea></label>
+          <label>方案 B<textarea id="input-right" rows="9" spellcheck="false"></textarea></label>
+        </div>
+        <div id="form-error" role="alert"></div>
+        <div class="bar">
+          <label class="upload"
+            >读取 JSON 文件<input id="json-input" type="file" accept="application/json,.json"
+          /></label>
+          <button id="apply" type="submit" class="solid">应用并比较</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="guide">
+      <div class="bar">
+        <h2>合并规则</h2>
+        <button class="close" aria-label="关闭">×</button>
+      </div>
+      <h3>1　同一份清单，两个人重新排序</h3>
+      <p>
+        每列最多 80 个条目。每条最多 72 个字符，首尾空白会被去掉，按 Unicode NFC
+        归一化。名称就是身份，因此请先处理增删和重命名。拖动仅限同一列，也可选中条目后按 Alt +
+        上下方向键。
+      </p>
+      <h3>2　逐对保留变化</h3>
+      <p>
+        对任意两个条目，只要 A 或 B
+        改变了它们在基准中的先后关系，就采纳这个变化。两人都没动时沿用基准。所有要求能同时满足时直接得到唯一结果。
+      </p>
+      <h3>3　把循环留给人判断</h3>
+      <p>
+        如果要求甲先于乙、乙先于丙、丙又先于甲，就不存在满足所有要求的顺序。右侧列出一个最短的三条关系循环。你可以选用整组方案、调整组内顺序或返回修改输入。组外的自动合并保持不动。
+      </p>
+      <h3>4　保存过程或导出结果</h3>
+      <p>
+        复制顺序会得到逐行文本。导出的 JSON
+        包含三份原始清单、决议和所有未采纳的关系。进度文件也能重新导入。页面不会发起网络请求。
+      </p>
+    </dialog>
+    <dialog id="evidence">
+      <div class="bar">
+        <h2>先后关系明细</h2>
+        <button class="close" aria-label="关闭">×</button>
+      </div>
+      <div class="bar filters">
+        <label
+          >只看条目
+          <select id="focus-item"></select
+        ></label>
+        <label><input type="checkbox" id="lost-only" /> 只看未采纳</label>
+      </div>
+      <p id="audit-count"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>排在前面</th>
+              <th>排在后面</th>
+              <th>来自</th>
+              <th>结果</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+    </dialog>
+    <dialog id="copy-dialog">
+      <div class="bar">
+        <h2>复制顺序</h2>
+        <button class="close" aria-label="关闭">×</button>
+      </div>
+      <p>自动复制不可用，请复制下方已选中的清单。</p>
+      <textarea id="copy-area" rows="10" readonly aria-label="合并后的清单"></textarea>
+    </dialog>
+    <script>
+      /* INLINE_APP */
+    </script>
+  </body>
+</html>
